@@ -3,7 +3,7 @@
 use core::marker::PhantomData;
 use core::iter::Iterator;
 
-use crate::{CollectorId, GcRebrand, GcSafe, GcSystem};
+use crate::{CollectorId, GcRebrand, GcSafe, GcSystem, GcWriteBarrier};
 
 use zerogc_derive::unsafe_gc_impl;
 
@@ -32,7 +32,7 @@ pub enum ReallocFailedError {
 ///
 /// All of the methods in this trait
 /// can be trusted to be implemented correctly.
-pub unsafe trait IGcVec<'gc, T: GcSafe<'gc, Self::Id>>: Sized + Extend<T> {
+pub unsafe trait IGcVec<'gc, T: GcSafe<'gc, Self::Id>>: Sized + Extend<T> + GcWriteBarrier<usize, Self::Id> {
     /// The id of the collector
     type Id: CollectorId;
     /// Copy the specified elements into a new vector,
@@ -128,11 +128,11 @@ pub unsafe trait IGcVec<'gc, T: GcSafe<'gc, Self::Id>>: Sized + Extend<T> {
     #[inline]
     fn push(&mut self, val: T) {
         let old_len = self.len();
-        // TODO: Write barriers
         self.reserve(1);
         unsafe {
-            // NOTE: This implicitly calls `borrow_mut` if we are a `GcVecCell`
-            self.as_mut_ptr().add(old_len).write(val);
+            let new_ptr = self.as_mut_ptr().add(old_len);
+            self.write_barrier(old_len, new_ptr as *const T)
+            new_ptr.write(val);
             self.set_len(old_len + 1);
         }
     }
@@ -150,11 +150,12 @@ pub unsafe trait IGcVec<'gc, T: GcSafe<'gc, Self::Id>>: Sized + Extend<T> {
     fn pop(&mut self) -> Option<T> {
         let old_len = self.len();
         if old_len > 0 {
-            // TODO: Write barriers?
             // NOTE: This implicitly calls `borrow_mut` if we are a `GcVecCell`
             unsafe {
                 self.set_len(old_len - 1);
-                Some(self.as_ptr().add(old_len - 1).read())
+                let ptr = self.as_ptr().add(old_len - 1);
+                self.write_barrier(old_len - 1, ptr);
+                Some(ptr.read())
             }
         } else {
             None
@@ -173,6 +174,7 @@ pub unsafe trait IGcVec<'gc, T: GcSafe<'gc, Self::Id>>: Sized + Extend<T> {
             let last = core::ptr::read(self.as_ptr().add(len - 1));
             let hole = self.as_mut_ptr().add(index);
             self.set_len(len - 1);
+            self.write_barrier(index, hole);
             core::ptr::replace(hole, last)
         }
     }
@@ -346,7 +348,7 @@ fn grow_vec<'gc, T, V>(vec: &mut V, amount: usize)
 /// Generally speaking,
 /// [GcVec](`crate::vec::GcVec`) and [GcVecCell](`crate::vec::GcVecCell`) should be preferred.
 pub unsafe trait GcRawVec<'gc, T: GcSafe<'gc, Self::Id>>: Copy + IGcVec<'gc, T> {
-    /// Steal ownership of this vector, converting it into a [GcArray].
+    /// Steal ownership of this vector, converting it into a [GcArray](`crate::GcArray`).
     ///
     /// Assumes that there are no other active references.
     ///

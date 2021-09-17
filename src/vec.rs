@@ -3,7 +3,7 @@
 //! There are three different vector types in zerogc
 //! 1. `GcVec` - Requires unique ownership `!Copy`,
 //!      but coerces directly to a slice and implements `Index`
-//! 2. `GcVecCell` - Is `Copy`, but uses a [RefCell] to guard coercion to a slice along with all other accesses.
+//! 2. `GcVecCell` - Is `Copy`, but uses a [RefCell](`core::cell::RefCell`) to guard coercion to a slice along with all other accesses.
 //!     - Since every operation implicitly calls `borrow`, *any* operation may panic.
 //! 3. `GcRawVec` - Is `Copy`, but coercion to slice is `unsafe`.
 //!    - Iteration implicitly panics if the length changes.

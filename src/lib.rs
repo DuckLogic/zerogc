@@ -61,6 +61,7 @@ use core::marker::{PhantomData, Unsize};
 use core::hash::{Hash, Hasher};
 use core::fmt::{self, Debug, Formatter, Display};
 use core::cmp::Ordering;
+use core::ffi::c_void;
 
 use vec::raw::{GcRawVec};
 use zerogc_derive::unsafe_gc_impl;
@@ -693,15 +694,49 @@ pub unsafe trait CollectorId: Copy + Eq + Hash + Debug + NullTrace + TrustedDrop
     /// Resolve the length of the specified array
     fn resolve_array_len<T>(repr: &Self::ArrayRepr<'_, T>) -> usize;
 
-    /// Perform a write barrier before writing to a garbage collected field
+    /// Perform a write barrier before writing to a
+    /// field in a "regular" Gc object.
     ///
     /// ## Safety
-    /// Similar to the [GcDirectBarrier] trait, it can be assumed that
-    /// the field offset is correct and the types match.
-    unsafe fn gc_write_barrier<'gc, O: GcSafe<'gc, Self> + ?Sized, V: GcSafe<'gc, Self> + ?Sized>(
-        owner: &Gc<'gc, O, Self>,
-        value: &Gc<'gc, V, Self>,
-        field_offset: usize
+    /// Must obey all invariants specified by the [GcWriteBarrier] trait.
+    ///
+    /// In particular, the field offset must be valid
+    /// and the value pointer must be the correct type.
+    unsafe fn regular_write_barrier<'gc, T: GcSafe<'gc, Self> + ?Sized>(
+        owner: &Gc<'gc, T, Self>,
+        field_offset: usize,
+        value: *const c_void
+    );
+
+    /// Perform a write barrier before writing to an
+    /// element in a garbage collected array.
+    ///
+    /// ## Safety
+    /// The index must be correct
+    unsafe fn array_write_barrier<'gc, T: GcSafe<'gc, Self>>(
+        array: &Self::ArrayRepr<'gc, T>,
+        index: usize,
+        value: *const T
+    );
+
+    /// Perform a write barrier before writing to an
+    /// element in a garbage collected vector.
+    ///
+    /// ## Safety
+    /// The index must be correct.
+    ///
+    /// Since a vector's length can change,
+    /// the index must specifically be valid for the *new* length.
+    ///
+    /// Remember, this is triggered *before* the write,
+    /// so the length may not necessarily be updated
+    /// to reflect the new index.
+    ///
+    /// This method may never fail.
+    unsafe fn vec_write_barrier<'gc, T: GcSafe<'gc, Self>>(
+        array: &Self::RawVec<'gc, T>,
+        index: usize,
+        value: *const T
     );
 
     /// Assume the ID is valid and use it to access the [GcSystem]
@@ -877,11 +912,12 @@ impl<'gc, T: GcSafe<'gc, Id> + ?Sized, Id: CollectorId> const Deref for Gc<'gc, 
         self.value()
     }
 }
-unsafe impl<'gc, O, V, Id> GcDirectBarrier<'gc, Gc<'gc, O, Id>> for Gc<'gc, V,Id>
-    where O: GcSafe<'gc, Id> + 'gc, V: GcSafe<'gc, Id> + 'gc, Id: CollectorId {
+unsafe impl<'gc, T, Id> GcWriteBarrier<'gc, (), Id> for Gc<'gc, T, Id>
+    where T: GcSafe<'gc, Id> + 'gc {
+    type Value = T;
     #[inline(always)]
-    unsafe fn write_barrier(&self, owner: &Gc<'gc, O, Id>, field_offset: usize) {
-        Id::gc_write_barrier(owner, self, field_offset)
+    unsafe fn write_barrier(&self, field_offset: usize, value: *const c_void) {
+        Id::regular_write_barrier(*self, field_offset, value)
     }
 }
 // We can be copied freely :)
@@ -1028,52 +1064,62 @@ pub unsafe trait GcHandle<T: GcSafe<'static, Self::Id> + ?Sized>: Sized + Clone 
         where T: GcRebrand<'new_gc, Self::Id>;
 }
 
-/// Safely trigger a write barrier before
+/// Indicates the offset of a field within a structure.
+///
+/// ## Safety
+/// Since this type is safe to construct,
+/// its values should not be trusted for correctness.
+#[derive(Copy, Clone, Eq, PartialEq, Debug)]
+pub struct FieldOffset {
+    pub bytes: usize
+}
+
+/// Indicates that a type supports triggering write barriers
 /// writing to a garbage collected value.
 ///
-/// The value must be in managed memory,
-/// a *direct* part of a garbage collected object.
-/// Write barriers (and writes) must include a reference
-/// to its owning object.
+/// Generational, concurrent and incremental GCs need this to maintain
+/// the tricolor invariant.
+///
+/// Every write barrier must come with a 'key' indicating which
+/// specific value is being written to.
+///
+/// For types like `Option` and `Gc`,
+/// this key may be `()`. This indicates that the type only has
+/// one possible value that can be written to.
+///
+/// For nested keys, you may use a tuple to combine keys.
+/// For example, writing to `GcArray<SubStructure>` will use `(usize, FieldOffset)`,
+/// where `usize` indicates the index in the array and `FieldOffset` indicates
+/// the field offset in the specific sub-structure.
 ///
 /// ## Safety
 /// It is undefined behavior to forget to trigger a write barrier.
 ///
-/// Field offsets are unchecked. They must refer to the correct
+/// Keys are unchecked but assumed to be trusted.
+/// They must refer to the correct
 /// offset (in bytes).
 ///
-/// ### Indirection
-/// This trait only support "direct" writes,
-/// where the destination field is inline with the source object.
-///
-/// For example it's correct to implement `GcDirectWrite<Value=A> for (A, B)`,
-/// since since `A` is inline with the owning tuple.
-///
-/// It is **incorrect** to implement `GcDirectWrite<Value=T> for Vec<T>`,
-/// since it `T` is indirectly referred to by the vector.
-/// There's no "field offset" we can use to get from `*mut Vec` -> `*mut T`.
-///
-/// The only exception to this rule is [Gc] itself.
-/// GcRef can freely implement [GcDirectBarrier] for any (and all values),
-/// even though it's just a pointer.
-/// It's the final destination of all write barriers and is expected
-/// to internally handle the indirection.
-pub unsafe trait GcDirectBarrier<'gc, OwningRef>: Trace {
-    /// Trigger a write barrier,
-    /// before writing to one of the owning object's managed fields
+/// No write barrier may ever fail.
+pub unsafe trait GcWriteBarrier<'gc, K, Id: CollectorId>: GcSafe<'gc, Id> {
+    /// The specific type of value that we're writing to.
+    ///
+    /// If this is dynamically typed (ie. structures),
+    /// trait implementations may use `c_void`
+    /// in order to allow any possible value.
+    type Value: ?Sized;
+    /// Trigger a write barrier
+    /// before writing to a managed field.
     ///
     /// It is undefined behavior to mutate a garbage collected field
     /// without inserting a write barrier before it.
     ///
-    /// Generational, concurrent and incremental GCs need this to maintain
-    /// the tricolor invariant.
-    ///
     /// ## Safety
-    /// The specified field offset must point to a valid field
-    /// in the source object.
+    /// The specified key must be valid, and this is not checked.
+    /// For example the array index must be `< len` and any `field_offset`
     ///
-    /// The type of this value must match the appropriate field
-    unsafe fn write_barrier(&self, owner: &OwningRef, field_offset: usize);
+    /// The pointer to the value must be both of the correct type
+    /// and it must also correspond to the appropriate key.
+    unsafe fn write_barrier(&self, key: K, value: *const Self::Sized);
 }
 
 /// Indicates that a type's [Drop](core::ops::Drop) implementation is trusted
@@ -1396,7 +1442,6 @@ unsafe impl<'gc, Id: CollectorId, T: ?Sized + Trace + GcSafe<'gc, Id>> DynTrace<
 
 impl<'gc, T, U, Id> CoerceUnsized<Gc<'gc, U, Id>> for Gc<'gc, T, Id>
     where T: ?Sized + GcSafe<'gc, Id> + Unsize<U>, U: ?Sized + GcSafe<'gc, Id>, Id: CollectorId {
-
 }
 
 /// Marker types for types that don't need to be traced
