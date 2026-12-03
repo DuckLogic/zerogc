@@ -1,4 +1,4 @@
-#![doc = include_str!("../README.md")]
+//! An API for safe zero-overhead tracing garbage collection.
 #![allow(unused, reason = "needs cleanup...")]
 
 pub mod collect;
