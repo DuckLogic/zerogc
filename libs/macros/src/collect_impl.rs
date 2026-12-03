@@ -6,16 +6,16 @@
 //!
 //! A significant portion of code is copied from that file.
 //! There is no copyright issue because I am the only author.
-use indexmap::{indexmap, IndexMap};
-use proc_macro2::{Ident, Span, TokenStream};
+use indexmap::{IndexMap, indexmap};
 use proc_macro_kwargs::parse::{NestedDict, NestedList};
 use proc_macro_kwargs::{MacroArg, MacroKeywordArgs};
+use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 use syn::ext::IdentExt;
 use syn::parse::ParseStream;
 use syn::{
-    braced, parse_quote, Error, Expr, GenericParam, Generics, Lifetime, Path, Token, Type,
-    TypeParamBound, WhereClause, WherePredicate,
+    Error, Expr, GenericParam, Generics, Lifetime, Path, Token, Type, TypeParamBound, WhereClause, WherePredicate,
+    braced, parse_quote,
 };
 
 use crate::helpers::{self, zerogc_next_crate};
@@ -125,8 +125,7 @@ impl MacroInput {
             TraitRequirements::Where(ref clause) => Some(clause.clone()),
             TraitRequirements::Never { span: _ } => None,
         };
-        let null_collect_impl: TokenStream = if let Some(null_collect_clause) = null_collect_clause
-        {
+        let null_collect_impl: TokenStream = if let Some(null_collect_clause) = null_collect_clause {
             let mut generics = self.basic_generics();
             let collector_id = self.setup_collector_id_generics(&mut generics)?;
             generics
@@ -153,10 +152,7 @@ impl MacroInput {
         let collector_id = self.setup_collector_id_generics(&mut generics)?;
         {
             let clause = self.bounds.where_clause_collect(&self.params.elements)?;
-            generics
-                .make_where_clause()
-                .predicates
-                .extend(clause.predicates);
+            generics.make_where_clause().predicates.extend(clause.predicates);
         }
         // NOTE: The `expand` method implicitly skips body if `!Self::NEEDS_COLLECT`
         let collect_impl = self.copy_collect_closure.expand();
@@ -194,14 +190,9 @@ pub struct CustomBounds {
 }
 
 impl CustomBounds {
-    fn where_clause_collect(
-        &self,
-        generic_params: &[GenericParam],
-    ) -> Result<WhereClause, syn::Error> {
+    fn where_clause_collect(&self, generic_params: &[GenericParam]) -> Result<WhereClause, syn::Error> {
         match self.collect {
-            Some(TraitRequirements::Never { span }) => {
-                Err(syn::Error::new(span, "Collect must always be implemented"))
-            }
+            Some(TraitRequirements::Never { span }) => Err(syn::Error::new(span, "Collect must always be implemented")),
             Some(TraitRequirements::Always { span: _ }) => Ok(empty_clause()), // No requirements
             Some(TraitRequirements::Where(ref explicit)) => Ok(explicit.clone()),
             None => {
@@ -225,12 +216,16 @@ impl CustomBounds {
 #[derive(Clone, Debug)]
 pub enum TraitRequirements {
     /// The trait should never be implemented
-    Never { span: Span },
+    Never {
+        span: Span,
+    },
     /// The trait should only be implemented if
     /// the specified where clause is satisfied
     Where(WhereClause),
     /// The trait should always be implemented
-    Always { span: Span },
+    Always {
+        span: Span,
+    },
 }
 
 impl MacroArg for TraitRequirements {
@@ -243,10 +238,7 @@ impl MacroArg for TraitRequirements {
             } else if ident == "never" {
                 Ok(TraitRequirements::Never { span })
             } else {
-                Err(Error::new(
-                    ident.span(),
-                    "Invalid identifier for `TraitRequirement`",
-                ))
+                Err(Error::new(ident.span(), "Invalid identifier for `TraitRequirement`"))
             }
         } else if input.peek(syn::token::Brace) {
             let inner;
@@ -286,9 +278,7 @@ impl MacroArg for CollectorIdInfo {
             Ok(CollectorIdInfo::single(stream.parse()?))
         } else if stream.peek(syn::token::Brace) {
             let inner = NestedDict::parse_macro_arg(stream)?;
-            Ok(CollectorIdInfo::Specific {
-                map: inner.elements,
-            })
+            Ok(CollectorIdInfo::Specific { map: inner.elements })
         } else {
             Err(stream.error("Expected either `*`, a path, or a map of Path => Lifetime"))
         }
@@ -317,11 +307,7 @@ impl KnownArgClosure {
         if actual_args.len() != fixed_args.len() {
             return Err(Error::new(
                 arg_start.join(arg_end).unwrap(),
-                format!(
-                    "Expected {} args but got {}",
-                    fixed_args.len(),
-                    actual_args.len()
-                ),
+                format!("Expected {} args but got {}", fixed_args.len(), actual_args.len()),
             ));
         }
         for (index, (actual, &expected)) in actual_args.iter().zip(fixed_args).enumerate() {
@@ -400,14 +386,12 @@ fn create_clause_with_default_and_ignored(
                 }
                 if let GenericParam::Type(ref t) = param {
                     let ident = &t.ident;
-                    where_clause
-                        .predicates
-                        .push(WherePredicate::Type(syn::PredicateType {
-                            bounded_ty: parse_quote!(#ident),
-                            colon_token: Default::default(),
-                            bounds: default_bounds.iter().cloned().collect(),
-                            lifetimes: None,
-                        }))
+                    where_clause.predicates.push(WherePredicate::Type(syn::PredicateType {
+                        bounded_ty: parse_quote!(#ident),
+                        colon_token: Default::default(),
+                        bounds: default_bounds.iter().cloned().collect(),
+                        lifetimes: None,
+                    }))
                 }
             }
             where_clause

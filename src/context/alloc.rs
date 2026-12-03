@@ -1,7 +1,7 @@
 use std::alloc::Layout;
 use std::cell::{Cell, RefCell};
-use std::collections::hash_map::Entry;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::ptr::NonNull;
 
 use allocator_api2::alloc::{AllocError, Allocator};
@@ -39,16 +39,14 @@ unsafe impl<A: Allocator> Allocator for CountingAlloc<A> {
     #[inline]
     fn allocate(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
         let res = self.as_inner().allocate(layout)?;
-        self.allocated_bytes
-            .set(self.allocated_bytes.get() + res.len());
+        self.allocated_bytes.set(self.allocated_bytes.get() + res.len());
         Ok(res)
     }
 
     #[inline]
     unsafe fn deallocate(&self, ptr: NonNull<u8>, layout: Layout) {
         self.as_inner().deallocate(ptr, layout);
-        self.allocated_bytes
-            .set(self.allocated_bytes.get() - layout.size());
+        self.allocated_bytes.set(self.allocated_bytes.get() - layout.size());
     }
 }
 

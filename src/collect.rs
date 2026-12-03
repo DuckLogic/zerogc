@@ -2,8 +2,8 @@
 
 use std::ptr::NonNull;
 
-use crate::context::CollectContext;
 use crate::CollectorId;
+use crate::context::CollectContext;
 
 mod collections;
 #[doc(hidden)] // has an internal helper module

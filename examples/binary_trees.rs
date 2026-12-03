@@ -1,6 +1,7 @@
-use slog::{o, Drain, Logger};
 use std::cell::Cell;
 use std::ptr::NonNull;
+
+use slog::{Drain, Logger, o};
 use zerogc::context::SingletonStatus;
 use zerogc::{Collect, CollectContext, CollectorId, GarbageCollector, Gc};
 
@@ -17,22 +18,14 @@ unsafe impl CollectorId for ThisCollectorId {
 }
 
 struct Tree<'gc> {
-    children: Cell<
-        Option<(
-            Gc<'gc, Tree<'gc>, ThisCollectorId>,
-            Gc<'gc, Tree<'gc>, ThisCollectorId>,
-        )>,
-    >,
+    children: Cell<Option<(Gc<'gc, Tree<'gc>, ThisCollectorId>, Gc<'gc, Tree<'gc>, ThisCollectorId>)>>,
 }
 
 unsafe impl<'gc> Collect<ThisCollectorId> for Tree<'gc> {
     type Collected<'newgc> = Tree<'newgc>;
     const NEEDS_COLLECT: bool = true;
 
-    unsafe fn collect_inplace(
-        target: NonNull<Self>,
-        context: &mut CollectContext<'_, ThisCollectorId>,
-    ) {
+    unsafe fn collect_inplace(target: NonNull<Self>, context: &mut CollectContext<'_, ThisCollectorId>) {
         let mut children = target.as_ref().children.get();
         match &mut children {
             Some((left, right)) => {
@@ -82,44 +75,32 @@ fn inner(gc: &mut GarbageCollector<ThisCollectorId>, depth: i32, iterations: u32
 }
 
 fn main() {
-    let n = std::env::args()
-        .nth(1)
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(10);
+    let n = std::env::args().nth(1).and_then(|n| n.parse().ok()).unwrap_or(10);
     let min_depth = 4;
     let max_depth = if min_depth + 2 > n { min_depth + 2 } else { n };
 
     let plain = slog_term::PlainSyncDecorator::new(std::io::stdout());
-    let logger = Logger::root(
-        slog_term::FullFormat::new(plain).build().fuse(),
-        o!("bench" => file!()),
-    );
+    let logger = Logger::root(slog_term::FullFormat::new(plain).build().fuse(), o!("bench" => file!()));
     // Not currently used...
     let _ = logger;
     let mut collector = unsafe { GarbageCollector::with_id(ThisCollectorId) };
     {
         let depth = max_depth + 1;
         let tree = bottom_up_tree(&collector, depth);
-        println!(
-            "stretch tree of depth {}\t check: {}",
-            depth,
-            item_check(&tree)
-        );
+        println!("stretch tree of depth {}\t check: {}", depth, item_check(&tree));
     }
     collector.collect();
 
     let long_lived_tree = collector.root(bottom_up_tree(&collector, max_depth));
 
     {
-        (min_depth / 2..max_depth / 2 + 1)
-            .into_iter()
-            .for_each(|half_depth| {
-                let depth = half_depth * 2;
-                let iterations = 1 << ((max_depth - depth + min_depth) as u32);
-                let message = inner(&mut collector, depth, iterations);
-                collector.collect();
-                println!("{}", message);
-            })
+        (min_depth / 2..max_depth / 2 + 1).into_iter().for_each(|half_depth| {
+            let depth = half_depth * 2;
+            let iterations = 1 << ((max_depth - depth + min_depth) as u32);
+            let message = inner(&mut collector, depth, iterations);
+            collector.collect();
+            println!("{}", message);
+        })
     }
 
     println!(

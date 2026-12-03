@@ -1,18 +1,20 @@
-use allocator_api2::alloc::{AllocError, Allocator};
-use mimalloc_rich::heap::MiLocalHeap;
 use std::alloc::Layout;
 use std::cell::{Cell, UnsafeCell};
 use std::ptr::NonNull;
 
+use allocator_api2::alloc::{AllocError, Allocator};
+use mimalloc_rich::heap::MiLocalHeap;
+
+use crate::CollectorId;
 use crate::context::layout::{AllocInfo, GcHeader, GcMarkBits};
 use crate::context::{CollectorState, GenerationId};
-use crate::CollectorId;
 
 mod fallback {
-    use allocator_api2::alloc::AllocError;
     use std::alloc::Layout;
     use std::collections::HashMap;
     use std::ptr::NonNull;
+
+    use allocator_api2::alloc::AllocError;
 
     pub struct HeapAllocFallback;
     impl HeapAllocFallback {
@@ -53,7 +55,9 @@ enum ObjectFreeCondition<'a, Id: CollectorId> {
     /// Free the object if it has not been marked.
     ///
     /// Used to sweep objects.
-    Unmarked { state: &'a CollectorState<Id> },
+    Unmarked {
+        state: &'a CollectorState<Id>,
+    },
     /// Unconditionally free the object.
     ///
     /// Used to destroy the
@@ -123,8 +127,7 @@ impl<Id: CollectorId> OldGenerationSpace<Id> {
                     header.invoke_destructor();
                 }
                 // deallocate memory
-                self.heap
-                    .deallocate(NonNull::from(header).cast(), overall_layout);
+                self.heap.deallocate(NonNull::from(header).cast(), overall_layout);
                 false
             } else {
                 // marked (should not free)
@@ -149,11 +152,7 @@ impl<Id: CollectorId> OldGenerationSpace<Id> {
         assert!(!header.as_ref().state_bits.get().value_initialized());
         let array = header.as_ref().state_bits.get().array();
         let overall_layout = if array {
-            header
-                .as_ref()
-                .assume_array_header()
-                .layout_info()
-                .overall_layout()
+            header.as_ref().assume_array_header().layout_info().overall_layout()
         } else {
             header.as_ref().metadata.type_info.layout.overall_layout()
         };

@@ -1,7 +1,3 @@
-use crate::context::{CollectorState, GenerationId};
-use crate::utils::LayoutExt;
-use crate::{Collect, CollectContext, CollectorId};
-use bitbybit::{bitenum, bitfield};
 use std::alloc::Layout;
 use std::cell::Cell;
 use std::fmt::{Debug, Formatter};
@@ -10,6 +6,12 @@ use std::marker::PhantomData;
 use std::path::Iter;
 use std::ptr::NonNull;
 use std::thread::current;
+
+use bitbybit::{bitenum, bitfield};
+
+use crate::context::{CollectorState, GenerationId};
+use crate::utils::LayoutExt;
+use crate::{Collect, CollectContext, CollectorId};
 
 /// The layout of a "regular" (non-array) type
 #[derive(Debug)]
@@ -41,17 +43,13 @@ impl<Id: CollectorId> GcTypeLayout<Id> {
 
     #[inline]
     pub const fn overall_layout(&self) -> Layout {
-        unsafe {
-            Layout::from_size_align_unchecked(self.overall_size, GcHeader::<Id>::FIXED_ALIGNMENT)
-        }
+        unsafe { Layout::from_size_align_unchecked(self.overall_size, GcHeader::<Id>::FIXED_ALIGNMENT) }
     }
 
     //noinspection RsAssertEqual
     const fn compute_overall_layout(value_layout: Layout) -> Layout {
         let header_layout = GcHeader::<Id>::REGULAR_HEADER_LAYOUT;
-        let Ok((expected_overall_layout, value_offset)) =
-            LayoutExt(header_layout).extend(value_layout)
-        else {
+        let Ok((expected_overall_layout, value_offset)) = LayoutExt(header_layout).extend(value_layout) else {
             panic!("layout overflow")
         };
         assert!(
@@ -100,9 +98,7 @@ impl<Id: CollectorId> GcArrayTypeInfo<Id> {
          * so we just cast the pointers
          */
         assert!(std::mem::size_of::<Self>() == std::mem::size_of::<GcTypeInfo<Id>>());
-        unsafe {
-            &*(GcTypeInfo::<Id>::new::<T>() as *const GcTypeInfo<Id> as *const GcArrayTypeInfo<Id>)
-        }
+        unsafe { &*(GcTypeInfo::<Id>::new::<T>() as *const GcTypeInfo<Id> as *const GcArrayTypeInfo<Id>) }
     }
 }
 
@@ -119,10 +115,7 @@ impl<Id: CollectorId> GcTypeInfo<Id> {
     #[inline]
     pub unsafe fn assume_array_info(&self) -> &'_ GcArrayTypeInfo<Id> {
         // Takes advantage of fact repr is identical
-        assert_eq!(
-            std::mem::size_of::<Self>(),
-            std::mem::size_of::<GcArrayTypeInfo<Id>>()
-        );
+        assert_eq!(std::mem::size_of::<Self>(), std::mem::size_of::<GcArrayTypeInfo<Id>>());
         &*(self as *const Self as *const GcArrayTypeInfo<Id>)
     }
 
@@ -145,12 +138,11 @@ trait TypeIdInit<Id: CollectorId, T: Collect<Id>> {
         };
         let trace_func = if T::NEEDS_COLLECT {
             unsafe {
-                Some(std::mem::transmute::<
-                    _,
-                    unsafe fn(NonNull<()>, &mut CollectContext<Id>),
-                >(
-                    T::collect_inplace as unsafe fn(NonNull<T>, &mut CollectContext<Id>),
-                ))
+                Some(
+                    std::mem::transmute::<_, unsafe fn(NonNull<()>, &mut CollectContext<Id>)>(
+                        T::collect_inplace as unsafe fn(NonNull<T>, &mut CollectContext<Id>),
+                    ),
+                )
             }
         } else {
             None
@@ -322,11 +314,7 @@ impl<Id: CollectorId> GcHeader<Id> {
 
     #[inline]
     pub fn regular_value_ptr(&self) -> NonNull<u8> {
-        unsafe {
-            NonNull::new_unchecked(
-                (self as *const Self as *mut Self as *mut u8).add(Self::REGULAR_VALUE_OFFSET),
-            )
-        }
+        unsafe { NonNull::new_unchecked((self as *const Self as *mut Self as *mut u8).add(Self::REGULAR_VALUE_OFFSET)) }
     }
 
     #[inline]
@@ -352,18 +340,14 @@ pub struct GcArrayHeader<Id: CollectorId> {
 impl<Id: CollectorId> GcArrayHeader<Id> {
     #[inline]
     fn resolve_type_info(&self) -> &'static GcArrayTypeInfo<Id> {
-        unsafe {
-            &*(self.main_header.resolve_type_info() as *const GcTypeInfo<Id>
-                as *const GcArrayTypeInfo<Id>)
-        }
+        unsafe { &*(self.main_header.resolve_type_info() as *const GcTypeInfo<Id> as *const GcArrayTypeInfo<Id>) }
     }
 
     #[inline]
     pub fn array_value_ptr(&self) -> NonNull<u8> {
         unsafe {
             NonNull::new_unchecked(
-                (self as *const Self as *mut Self as *mut u8)
-                    .add(GcHeader::<Id>::ARRAY_VALUE_OFFSET),
+                (self as *const Self as *mut Self as *mut u8).add(GcHeader::<Id>::ARRAY_VALUE_OFFSET),
             )
         }
     }
@@ -379,10 +363,7 @@ impl<Id: CollectorId> GcArrayHeader<Id> {
 
     #[inline]
     fn element_layout(&self) -> Layout {
-        self.resolve_type_info()
-            .element_type_info
-            .layout
-            .value_layout
+        self.resolve_type_info().element_type_info.layout.value_layout
     }
 
     #[inline]
@@ -427,8 +408,7 @@ impl Iterator for IterArrayElementPtr {
         if self.remaining_elements > 0 {
             let element_ptr = self.current_ptr;
             unsafe {
-                self.current_ptr =
-                    NonNull::new_unchecked(element_ptr.as_ptr().add(self.element_size));
+                self.current_ptr = NonNull::new_unchecked(element_ptr.as_ptr().add(self.element_size));
             }
             self.remaining_elements -= 1;
             Some(element_ptr)
@@ -471,14 +451,11 @@ impl<Id: CollectorId> GcArrayLayoutInfo<Id> {
     }
 
     // See Layout::max_size_for_align
-    const MAX_VALUE_SIZE: usize = ((isize::MAX as usize) - GcHeader::<Id>::FIXED_ALIGNMENT - 1)
-        - GcHeader::<Id>::ARRAY_VALUE_OFFSET;
+    const MAX_VALUE_SIZE: usize =
+        ((isize::MAX as usize) - GcHeader::<Id>::FIXED_ALIGNMENT - 1) - GcHeader::<Id>::ARRAY_VALUE_OFFSET;
 
     #[cfg_attr(not(debug_assertions), inline)]
-    pub const fn new(
-        element_layout: Layout,
-        len_elements: usize,
-    ) -> Result<Self, GcArrayLayoutError> {
+    pub const fn new(element_layout: Layout, len_elements: usize) -> Result<Self, GcArrayLayoutError> {
         if element_layout.align() > GcHeader::<Id>::FIXED_ALIGNMENT {
             return Err(GcArrayLayoutError::InvalidElementAlign);
         }
@@ -494,23 +471,19 @@ impl<Id: CollectorId> GcArrayLayoutInfo<Id> {
         if cfg!(debug_assertions) {
             // double check above calculations
             match Layout::from_size_align(repeated_value_size, GcHeader::<Id>::FIXED_ALIGNMENT) {
-                Ok(repeated_value) => {
-                    match LayoutExt(GcHeader::<Id>::ARRAY_HEADER_LAYOUT).extend(repeated_value) {
-                        Ok((overall_layout, actual_offset)) => {
-                            debug_assert!(actual_offset == GcHeader::<Id>::ARRAY_VALUE_OFFSET);
-                            debug_assert!(
-                                overall_layout.size()
-                                    == match repeated_value_size
-                                        .checked_add(GcHeader::<Id>::ARRAY_VALUE_OFFSET)
-                                    {
-                                        Some(size) => size,
-                                        None => panic!("checked add overflow"),
-                                    }
-                            );
-                        }
-                        Err(_e) => panic!("Overall value overflows layout"),
+                Ok(repeated_value) => match LayoutExt(GcHeader::<Id>::ARRAY_HEADER_LAYOUT).extend(repeated_value) {
+                    Ok((overall_layout, actual_offset)) => {
+                        debug_assert!(actual_offset == GcHeader::<Id>::ARRAY_VALUE_OFFSET);
+                        debug_assert!(
+                            overall_layout.size()
+                                == match repeated_value_size.checked_add(GcHeader::<Id>::ARRAY_VALUE_OFFSET) {
+                                    Some(size) => size,
+                                    None => panic!("checked add overflow"),
+                                }
+                        );
                     }
-                }
+                    Err(_e) => panic!("Overall value overflows layout"),
+                },
                 Err(_) => panic!("Repeated value overflows layout!"),
             }
         }
@@ -547,9 +520,7 @@ impl<Id: CollectorId> GcArrayLayoutInfo<Id> {
         let value_layout = self.value_layout();
         unsafe {
             Layout::from_size_align_unchecked(
-                value_layout
-                    .size()
-                    .unchecked_add(GcHeader::<Id>::ARRAY_VALUE_OFFSET),
+                value_layout.size().unchecked_add(GcHeader::<Id>::ARRAY_VALUE_OFFSET),
                 GcHeader::<Id>::FIXED_ALIGNMENT,
             )
             .pad_to_align()

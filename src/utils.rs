@@ -35,10 +35,7 @@ impl<M: Display> AbortFailureGuard<M> {
     #[inline]
     pub fn defuse(mut self) {
         // replace with a dummy value and drop the real value
-        drop(std::mem::replace(
-            &mut self.reason,
-            AbortReason::FailedAbort,
-        ));
+        drop(std::mem::replace(&mut self.reason, AbortReason::FailedAbort));
         std::mem::forget(self);
     }
 
@@ -74,9 +71,7 @@ impl<'a> AbortFailureGuard<&'a dyn Display> {
                     eprintln!("Location: {location}")
                 }
                 if !std::thread::panicking() {
-                    eprintln!(
-                        "WARNING: Thread not panicking (forgot to defuse AbortFailureGuard?)"
-                    );
+                    eprintln!("WARNING: Thread not panicking (forgot to defuse AbortFailureGuard?)");
                 }
                 if matches!(backtrace.status(), BacktraceStatus::Captured) {
                     eprintln!("Backtrace: {backtrace}");
@@ -125,10 +120,7 @@ pub unsafe fn transmute_arbitrary<Src, Dst>(val: Src) -> Dst {
         let src: ManuallyDrop<Src> = ManuallyDrop::new(val);
         std::mem::transmute_copy(&src as &Src)
     } else {
-        mismatch_transmute_sizes(
-            TransmuteTypeInfo::new::<Src>(),
-            TransmuteTypeInfo::new::<Dst>(),
-        )
+        mismatch_transmute_sizes(TransmuteTypeInfo::new::<Src>(), TransmuteTypeInfo::new::<Dst>())
     }
 }
 

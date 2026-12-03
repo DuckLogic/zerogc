@@ -121,9 +121,5 @@ pub struct LayoutExtError;
 
 #[inline]
 const fn const_max(first: usize, second: usize) -> usize {
-    if first > second {
-        first
-    } else {
-        second
-    }
+    if first > second { first } else { second }
 }

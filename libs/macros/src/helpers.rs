@@ -26,12 +26,8 @@ pub fn rewrite_type(
     }
     let mut target = target.clone();
     match target {
-        Type::Paren(ref mut inner) => {
-            *inner.elem = rewrite_type(&inner.elem, target_type_name, rewriter)?
-        }
-        Type::Group(ref mut inner) => {
-            *inner.elem = rewrite_type(&inner.elem, target_type_name, rewriter)?
-        }
+        Type::Paren(ref mut inner) => *inner.elem = rewrite_type(&inner.elem, target_type_name, rewriter)?,
+        Type::Group(ref mut inner) => *inner.elem = rewrite_type(&inner.elem, target_type_name, rewriter)?,
         Type::Reference(ref mut target) => {
             // TODO: Lifetime safety?
             // Rewrite reference target
@@ -61,21 +57,17 @@ pub fn rewrite_type(
                                 match arg {
                                     GenericArgument::Lifetime(_) | GenericArgument::Const(_) => {}
                                     GenericArgument::Type(ref mut generic_type) => {
-                                        *generic_type = rewrite_type(
-                                            generic_type,
-                                            target_type_name,
-                                            &mut *rewriter,
-                                        )?;
+                                        *generic_type = rewrite_type(generic_type, target_type_name, &mut *rewriter)?;
                                     }
                                     // TODO: Handle other generic ?
                                     _ => {
                                         return Err(Error::new(
                                             arg.span(),
                                             format!(
-                                            "Unable to handle generic arg while rewriting as a {}",
-                                            target_type_name
-                                        ),
-                                        ))
+                                                "Unable to handle generic arg while rewriting as a {}",
+                                                target_type_name
+                                            ),
+                                        ));
                                     }
                                 }
                             }
@@ -99,7 +91,7 @@ pub fn rewrite_type(
                     target_type_name,
                     quote!(#target)
                 ),
-            ))
+            ));
         }
     }
     Ok(target)
@@ -125,9 +117,7 @@ pub fn sort_params(generics: &mut Generics) {
         Type,
         Const,
     }
-    let mut pairs = std::mem::take(&mut generics.params)
-        .into_pairs()
-        .collect::<Vec<_>>();
+    let mut pairs = std::mem::take(&mut generics.params).into_pairs().collect::<Vec<_>>();
     use syn::punctuated::Pair;
     pairs.sort_by_key(|pair| match pair.value() {
         syn::GenericParam::Lifetime(_) => ParamOrder::Lifetime,
@@ -145,10 +135,7 @@ pub fn sort_params(generics: &mut Generics) {
     if let Some(old_ending_index) = pairs.iter().position(|p| p.punct().is_none()) {
         if old_ending_index != pairs.len() - 1 {
             let value = pairs.remove(old_ending_index).into_value();
-            pairs.insert(
-                old_ending_index,
-                Pair::Punctuated(value, Default::default()),
-            );
+            pairs.insert(old_ending_index, Pair::Punctuated(value, Default::default()));
         }
     }
     generics.params = pairs.into_iter().collect();

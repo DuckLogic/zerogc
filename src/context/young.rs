@@ -1,10 +1,11 @@
-use allocator_api2::alloc::{AllocError, Allocator};
-use bumpalo::Bump;
 use std::alloc::Layout;
 use std::cell::{Cell, UnsafeCell};
 use std::marker::PhantomData;
 use std::mem::ManuallyDrop;
 use std::ptr::NonNull;
+
+use allocator_api2::alloc::{AllocError, Allocator};
+use bumpalo::Bump;
 
 use crate::context::alloc::{ArenaAlloc, CountingAlloc};
 use crate::context::layout::{AllocInfo, GcHeader, GcMarkBits};
@@ -94,12 +95,7 @@ impl<Id: CollectorId> YoungGenerationSpace<Id> {
         for &element in self.destruction_queue.get_mut().iter() {
             if let Some(header) = element {
                 debug_assert_eq!(
-                    header
-                        .as_ref()
-                        .state_bits
-                        .get()
-                        .raw_mark_bits()
-                        .resolve(state),
+                    header.as_ref().state_bits.get().raw_mark_bits().resolve(state),
                     GcMarkBits::White,
                     "Only white objects should be in destruction queue"
                 );
@@ -111,25 +107,13 @@ impl<Id: CollectorId> YoungGenerationSpace<Id> {
     }
 
     #[inline]
-    pub unsafe fn remove_destruction_queue(
-        &self,
-        header: NonNull<GcHeader<Id>>,
-        state: &CollectorState<Id>,
-    ) {
+    pub unsafe fn remove_destruction_queue(&self, header: NonNull<GcHeader<Id>>, state: &CollectorState<Id>) {
         debug_assert_ne!(
-            header
-                .as_ref()
-                .state_bits
-                .get()
-                .raw_mark_bits()
-                .resolve(state),
+            header.as_ref().state_bits.get().raw_mark_bits().resolve(state),
             GcMarkBits::White,
             "Only marked objects  should be removed from the detruction queue"
         );
-        debug_assert_eq!(
-            header.as_ref().state_bits.get().generation(),
-            GenerationId::Young
-        );
+        debug_assert_eq!(header.as_ref().state_bits.get().generation(), GenerationId::Young);
         let drop_index = header.as_ref().alloc_info.nontrivial_drop_index;
         if drop_index == u32::MAX {
             debug_assert!(header.as_ref().resolve_type_info().drop_func.is_none());

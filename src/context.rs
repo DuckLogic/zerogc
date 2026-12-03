@@ -8,15 +8,15 @@ use std::rc::{Rc, Weak};
 
 use bitbybit::bitenum;
 
+use crate::Collect;
 use crate::context::layout::{
-    GcArrayHeader, GcArrayLayoutInfo, GcArrayTypeInfo, GcHeader, GcMarkBits, GcStateBits,
-    GcTypeInfo, HeaderMetadata, TraceFuncPtr,
+    GcArrayHeader, GcArrayLayoutInfo, GcArrayTypeInfo, GcHeader, GcMarkBits, GcStateBits, GcTypeInfo, HeaderMetadata,
+    TraceFuncPtr,
 };
 use crate::context::old::OldGenerationSpace;
 use crate::context::young::{YoungAllocError, YoungGenerationSpace};
 use crate::gcptr::Gc;
 use crate::utils::AbortFailureGuard;
-use crate::Collect;
 
 mod alloc;
 pub(crate) mod layout;
@@ -59,8 +59,12 @@ pub unsafe trait CollectorId: Copy + Debug + Eq + 'static {
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 enum CollectStageTracker {
     NotCollecting,
-    Stage { current: CollectStage },
-    FinishedStage { last_stage: CollectStage },
+    Stage {
+        current: CollectStage,
+    },
+    FinishedStage {
+        last_stage: CollectStage,
+    },
 }
 
 impl CollectStageTracker {
@@ -199,10 +203,7 @@ impl<Id: CollectorId> GarbageCollector<Id> {
     }
 
     #[inline]
-    pub fn root<'gc, T: Collect<Id>>(
-        &'gc self,
-        val: Gc<'gc, T, Id>,
-    ) -> GcHandle<T::Collected<'static>, Id> {
+    pub fn root<'gc, T: Collect<Id>>(&'gc self, val: Gc<'gc, T, Id>) -> GcHandle<T::Collected<'static>, Id> {
         let mut roots = self.roots.borrow_mut();
         let root = Rc::new(GcRootBox {
             header: Cell::new(NonNull::from(val.header())),
@@ -243,7 +244,7 @@ impl<Id: CollectorId> GarbageCollector<Id> {
             }
         });
         drop(roots); // release guard
-                     // tracing failure is fatal, but sweeping fatal is fine
+        // tracing failure is fatal, but sweeping fatal is fine
         failure_guard.defuse();
         // now sweep
         unsafe {
@@ -254,22 +255,22 @@ impl<Id: CollectorId> GarbageCollector<Id> {
         #[cfg(debug_assertions)]
         for root in self.roots.get_mut().iter() {
             unsafe {
-                assert!(!root
-                    .upgrade()
-                    .unwrap()
-                    .header
-                    .get()
-                    .as_ref()
-                    .state_bits
-                    .get()
-                    .forwarded());
+                assert!(
+                    !root
+                        .upgrade()
+                        .unwrap()
+                        .header
+                        .get()
+                        .as_ref()
+                        .state_bits
+                        .get()
+                        .forwarded()
+                );
             }
         }
 
         // invert meaning of the mark bits
-        self.state
-            .mark_bits_inverted
-            .set(!self.state.mark_bits_inverted.get());
+        self.state.mark_bits_inverted.set(!self.state.mark_bits_inverted.get());
         // count size to trigger next gc
         self.last_collect_size = Some(self.current_size());
     }
@@ -295,8 +296,7 @@ impl<Id: CollectorId> GarbageCollector<Id> {
 
     #[inline]
     fn needs_collection(&self) -> bool {
-        self.current_size()
-            .meets_either_threshold(self.threshold_size())
+        self.current_size().meets_either_threshold(self.threshold_size())
     }
 }
 
@@ -312,10 +312,7 @@ impl<T: Collect<Id>, Id: CollectorId> GcHandle<T, Id> {
     /// Even if this handle is dropped, the value will live until the next collection.
     /// This makes it valid for `'gc`.
     #[inline]
-    pub fn resolve<'gc>(
-        &self,
-        collector: &'gc GarbageCollector<Id>,
-    ) -> Gc<'gc, T::Collected<'gc>, Id> {
+    pub fn resolve<'gc>(&self, collector: &'gc GarbageCollector<Id>) -> Gc<'gc, T::Collected<'gc>, Id> {
         assert_eq!(self.id, collector.id());
         // reload from GcRootBox in case pointer moved
         unsafe { Gc::from_raw_ptr(self.ptr.header.get().as_ref().regular_value_ptr().cast()) }
@@ -404,11 +401,7 @@ unsafe impl<Id: CollectorId> RawAllocTarget<Id> for ArrayAlloc<'_, Id> {
     }
 
     #[inline]
-    unsafe fn init_header(
-        &self,
-        header_ptr: NonNull<GcArrayHeader<Id>>,
-        base_header: GcHeader<Id>,
-    ) {
+    unsafe fn init_header(&self, header_ptr: NonNull<GcArrayHeader<Id>>, base_header: GcHeader<Id>) {
         header_ptr.as_ptr().write(GcArrayHeader {
             main_header: base_header,
             len_elements: self.layout_info.len_elements(),
@@ -471,10 +464,7 @@ impl<'newgc, Id: CollectorId> CollectContext<'newgc, Id> {
         {
             let header = header.as_ref();
             assert_eq!(header.collector_id, self.id, "Mismatched collector ids");
-            debug_assert!(
-                !header.state_bits.get().array(),
-                "Incorrectly marked as an array"
-            );
+            debug_assert!(!header.state_bits.get().array(), "Incorrectly marked as an array");
             if header.state_bits.get().forwarded() {
                 debug_assert_eq!(header.state_bits.get().generation(), GenerationId::Young);
                 debug_assert_eq!(
@@ -500,10 +490,7 @@ impl<'newgc, Id: CollectorId> CollectContext<'newgc, Id> {
     }
 
     #[cold]
-    unsafe fn fallback_collect_gc_header(
-        &mut self,
-        header_ptr: NonNull<GcHeader<Id>>,
-    ) -> NonNull<GcHeader<Id>> {
+    unsafe fn fallback_collect_gc_header(&mut self, header_ptr: NonNull<GcHeader<Id>>) -> NonNull<GcHeader<Id>> {
         let type_info: &'static GcTypeInfo<Id>;
         let array = header_ptr.as_ref().state_bits.get().array();
         debug_assert!(
@@ -524,8 +511,7 @@ impl<'newgc, Id: CollectorId> CollectContext<'newgc, Id> {
             );
             // mark as black
             header.update_state_bits(|state_bits| {
-                state_bits
-                    .with_raw_mark_bits(GcMarkBits::Black.to_raw(&self.garbage_collector.state))
+                state_bits.with_raw_mark_bits(GcMarkBits::Black.to_raw(&self.garbage_collector.state))
             });
             prev_generation = header.state_bits.get().generation();
             type_info = header.metadata.type_info;
@@ -555,29 +541,21 @@ impl<'newgc, Id: CollectorId> CollectContext<'newgc, Id> {
                         .map(NonNull::cast::<GcHeader<Id>>)
                 } else {
                     array_value_size = None;
-                    self.garbage_collector
-                        .old_generation
-                        .alloc_raw(&RegularAlloc {
-                            type_info,
-                            state: &self.garbage_collector.state,
-                        })
+                    self.garbage_collector.old_generation.alloc_raw(&RegularAlloc {
+                        type_info,
+                        state: &self.garbage_collector.state,
+                    })
                 }
                 .unwrap_or_else(|_| {
                     // TODO: This panic is fatal, will cause an abort
                     panic!("Oldgen alloc failure")
                 });
-                copied_ptr
-                    .as_ref()
-                    .state_bits
-                    .set(header_ptr.as_ref().state_bits.get());
+                copied_ptr.as_ref().state_bits.set(header_ptr.as_ref().state_bits.get());
                 copied_ptr.as_ref().update_state_bits(|bits| {
                     debug_assert!(!bits.forwarded());
-                    bits.with_generation(GenerationId::Old)
-                        .with_value_initialized(true)
+                    bits.with_generation(GenerationId::Old).with_value_initialized(true)
                 });
-                header_ptr
-                    .as_ref()
-                    .update_state_bits(|bits| bits.with_forwarded(true));
+                header_ptr.as_ref().update_state_bits(|bits| bits.with_forwarded(true));
                 (&mut *header_ptr.as_ptr()).metadata.forward_ptr = copied_ptr.cast();
                 // determine if drop is needed from header_ptr, avoiding an indirection to type_info
                 let needs_drop = header_ptr.as_ref().alloc_info.nontrivial_drop_index < u32::MAX;
@@ -610,11 +588,7 @@ impl<'newgc, Id: CollectorId> CollectContext<'newgc, Id> {
                         .cast::<u8>()
                         .as_ptr()
                         .copy_from_nonoverlapping(
-                            header_ptr
-                                .as_ref()
-                                .regular_value_ptr()
-                                .cast::<u8>()
-                                .as_ptr(),
+                            header_ptr.as_ref().regular_value_ptr().cast::<u8>().as_ptr(),
                             type_info.layout.value_layout().size(),
                         );
                 }
@@ -645,15 +619,8 @@ impl<'newgc, Id: CollectorId> CollectContext<'newgc, Id> {
     }
 
     #[inline]
-    unsafe fn trace_children(
-        &mut self,
-        header: NonNull<GcHeader<Id>>,
-        trace_func: TraceFuncPtr<Id>,
-    ) {
-        debug_assert!(
-            !header.as_ref().state_bits.get().forwarded(),
-            "Cannot be forwarded"
-        );
+    unsafe fn trace_children(&mut self, header: NonNull<GcHeader<Id>>, trace_func: TraceFuncPtr<Id>) {
+        debug_assert!(!header.as_ref().state_bits.get().forwarded(), "Cannot be forwarded");
         if header.as_ref().state_bits.get().array() {
             self.trace_children_array(header.cast(), trace_func);
         } else {
@@ -661,11 +628,7 @@ impl<'newgc, Id: CollectorId> CollectContext<'newgc, Id> {
         }
     }
 
-    unsafe fn trace_children_array(
-        &mut self,
-        header: NonNull<GcArrayHeader<Id>>,
-        trace_func: TraceFuncPtr<Id>,
-    ) {
+    unsafe fn trace_children_array(&mut self, header: NonNull<GcArrayHeader<Id>>, trace_func: TraceFuncPtr<Id>) {
         let type_info = header.as_ref().main_header.metadata.type_info;
         let array_header = header.cast::<GcArrayHeader<Id>>();
         for element in array_header.as_ref().iter_elements() {
