@@ -1,37 +1,3 @@
-[package]
-name = "zerogc"
-version.workspace = true
-authors.workspace = true
-edition.workspace = true
-description = "Zero overhead tracing garbage collection for rust"
-readme = "README.md"
-repository.workspace = true
-license.workspace = true
-publish.workspace = true
-
-[features]
-debug-alloc = []
-
-[dependencies]
-allocator-api2 = "0.2.18"
-arbitrary-int = "1.2.7"
-bitbybit = "1.3.2"
-bumpalo = { version = "3.16", features = ["allocator-api2"] }
-# Bindings to mimalloc. We require mimalloc v2
-mimalloc-rich = "0.1.0-beta.2"
-mimalloc-rich-sys = { version = "0.1.0-beta.1", features = ["force-mimalloc-v2"] }
-rustversion = "1"
-# Easier to debug recursion than an explicit queue
-stacker = "0.1"
-thiserror = "1"
-
-[dev-dependencies]
-slog = "2.7.0"
-slog-term = "2.9.1"
-
-[build-dependencies]
-rustversion = "1"
-
 [workspace]
 resolver = "2"
 members = [".", "libs/*"]
