@@ -1,3 +1,5 @@
+#![allow(unused, reason = "needs cleanup...")]
+
 mod collect_impl;
 pub(crate) mod helpers;
 

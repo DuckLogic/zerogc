@@ -2,7 +2,7 @@ use slog::{o, Drain, Logger};
 use std::cell::Cell;
 use std::ptr::NonNull;
 use zerogc::context::SingletonStatus;
-use zerogc::{Collect, CollectContext, CollectorId, GarbageCollector, Gc, NullCollect};
+use zerogc::{Collect, CollectContext, CollectorId, GarbageCollector, Gc};
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 struct ThisCollectorId;
@@ -94,6 +94,8 @@ fn main() {
         slog_term::FullFormat::new(plain).build().fuse(),
         o!("bench" => file!()),
     );
+    // Not currently used...
+    let _ = logger;
     let mut collector = unsafe { GarbageCollector::with_id(ThisCollectorId) };
     {
         let depth = max_depth + 1;

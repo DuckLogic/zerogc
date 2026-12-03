@@ -1,4 +1,5 @@
 #![doc = include_str!("../README.md")]
+#![allow(unused, reason = "needs cleanup...")]
 
 pub mod collect;
 pub mod context;
