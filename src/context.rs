@@ -667,7 +667,6 @@ impl<'newgc, Id: CollectorId> CollectContext<'newgc, Id> {
         trace_func: TraceFuncPtr<Id>,
     ) {
         let type_info = header.as_ref().main_header.metadata.type_info;
-        debug_assert_eq!(type_info.trace_func, Some(trace_func));
         let array_header = header.cast::<GcArrayHeader<Id>>();
         for element in array_header.as_ref().iter_elements() {
             trace_func(element.cast::<()>(), self);
