@@ -19,8 +19,6 @@ stacker = "0.1"
 # Bindings to mimalloc. We require mimalloc v2
 mimalloc-rich = "0.1.0-beta.2"
 mimalloc-rich-sys = { version = "0.1.0-beta.1", features = ["force-mimalloc-v2"] }
-log = "0.4.21"
-scopeguard = "1.2"
 
 [build-dependencies]
 rustversion = "1"
