@@ -135,7 +135,7 @@ impl<Id: CollectorId> YoungGenerationSpace<Id> {
             debug_assert!(header.as_ref().resolve_type_info().drop_func.is_none());
         } else {
             debug_assert!(header.as_ref().resolve_type_info().drop_func.is_some());
-            (*self.destruction_queue.get())[drop_index as usize] = None;
+            (&mut *self.destruction_queue.get())[drop_index as usize] = None;
             if cfg!(debug_assertions) {
                 (*header.as_ptr()).alloc_info.nontrivial_drop_index = u32::MAX - 1;
             }
