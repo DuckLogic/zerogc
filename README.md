@@ -6,6 +6,11 @@ A **prototype** of the next version of [zerogc], a safe garbage-collector API fo
 
 Prefer the more polished implementation that will be released in v0.3 of [zerogc].
 
+## Notes
+This passes under miri, but currently requires the following flags:
+- `-Zmiri-tree-borrows-no-precise-interior-mut`
+- `-Zmiri-tree-borrows`
+
 ## Motivation
 The API used in zerogc v0.1/v0.2 is currently known to be unsound. This is a safe replacement that successfully executes under [miri].
 
