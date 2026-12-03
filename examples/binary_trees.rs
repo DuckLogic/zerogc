@@ -1,8 +1,8 @@
 use slog::{o, Drain, Logger};
 use std::cell::Cell;
 use std::ptr::NonNull;
-use zerogc_next::context::SingletonStatus;
-use zerogc_next::{Collect, CollectContext, CollectorId, GarbageCollector, Gc, NullCollect};
+use zerogc::context::SingletonStatus;
+use zerogc::{Collect, CollectContext, CollectorId, GarbageCollector, Gc, NullCollect};
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 struct ThisCollectorId;

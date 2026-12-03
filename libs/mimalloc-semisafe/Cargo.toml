@@ -1,5 +1,5 @@
 [package]
-name = "zerogc-next-mimalloc-semisafe"
+name = "zerogc-mimalloc-semisafe"
 description = "Somewhat safe bindings for mimalloc, used by zerogc-next"
 version.workspace = true
 edition.workspace = true

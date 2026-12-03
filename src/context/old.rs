@@ -2,7 +2,7 @@ use allocator_api2::alloc::{AllocError, Allocator};
 use std::alloc::Layout;
 use std::cell::{Cell, UnsafeCell};
 use std::ptr::NonNull;
-use zerogc_next_mimalloc_semisafe::heap::MimallocHeap;
+use zerogc_mimalloc_semisafe::heap::MimallocHeap;
 
 use crate::context::layout::{AllocInfo, GcHeader, GcMarkBits};
 use crate::context::{CollectorState, GenerationId};
@@ -45,7 +45,7 @@ mod fallback {
 #[cfg(any(miri, feature = "debug-alloc"))]
 type HeapAllocator = fallback::HeapAllocFallback;
 #[cfg(not(any(miri, feature = "debug-alloc")))]
-type HeapAllocator = zerogc_next_mimalloc_semisafe::heap::MimallocHeap;
+type HeapAllocator = zerogc_mimalloc_semisafe::heap::MimallocHeap;
 
 const DROP_NEEDS_EXPLICIT_FREE: bool = cfg!(any(miri, feature = "debug-alloc"));
 

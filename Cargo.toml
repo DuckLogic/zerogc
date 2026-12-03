@@ -1,5 +1,5 @@
 [package]
-name = "zerogc-next"
+name = "zerogc"
 description = "Prototype redesign of the zerogc API"
 version.workspace = true
 edition.workspace = true
@@ -17,7 +17,7 @@ rustversion = "1"
 # Easier to debug recusion than an explicit queue
 stacker = "0.1"
 # Internal bindings to mimalloc
-zerogc-next-mimalloc-semisafe = { version = "0.1.0-alpha.1", path = "libs/mimalloc-semisafe" }
+zerogc-mimalloc-semisafe = { version = "0.3.0-alpha.1", path = "libs/mimalloc-semisafe" }
 log = "0.4.21"
 scopeguard = "1.2"
 
@@ -36,5 +36,5 @@ resolver = "2"
 members = [".", "libs/*"]
 
 [workspace.package]
-version = "0.1.0-alpha.1"
+version = "0.3.0-alpha.1"
 edition = "2021"
