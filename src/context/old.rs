@@ -1,8 +1,8 @@
 use allocator_api2::alloc::{AllocError, Allocator};
+use mimalloc_rich::heap::MiLocalHeap;
 use std::alloc::Layout;
 use std::cell::{Cell, UnsafeCell};
 use std::ptr::NonNull;
-use zerogc_mimalloc_semisafe::heap::MimallocHeap;
 
 use crate::context::layout::{AllocInfo, GcHeader, GcMarkBits};
 use crate::context::{CollectorState, GenerationId};
@@ -16,8 +16,8 @@ mod fallback {
 
     pub struct HeapAllocFallback;
     impl HeapAllocFallback {
-        pub fn new() -> Self {
-            HeapAllocFallback
+        pub fn new() -> Option<Self> {
+            Some(HeapAllocFallback)
         }
     }
 
@@ -45,7 +45,7 @@ mod fallback {
 #[cfg(any(miri, feature = "debug-alloc"))]
 type HeapAllocator = fallback::HeapAllocFallback;
 #[cfg(not(any(miri, feature = "debug-alloc")))]
-type HeapAllocator = zerogc_mimalloc_semisafe::heap::MimallocHeap;
+type HeapAllocator = mimalloc_rich::heap::MiLocalHeap<'static>;
 
 const DROP_NEEDS_EXPLICIT_FREE: bool = cfg!(any(miri, feature = "debug-alloc"));
 
@@ -70,7 +70,7 @@ pub struct OldGenerationSpace<Id: CollectorId> {
 impl<Id: CollectorId> OldGenerationSpace<Id> {
     pub unsafe fn new(id: Id) -> Self {
         OldGenerationSpace {
-            heap: HeapAllocator::new(),
+            heap: HeapAllocator::new().expect("Failed to allocate heap"),
             live_objects: UnsafeCell::new(Vec::new()),
             collector_id: id,
             allocated_bytes: Cell::new(0),

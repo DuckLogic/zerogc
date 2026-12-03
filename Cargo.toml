@@ -16,8 +16,9 @@ thiserror = "1"
 rustversion = "1"
 # Easier to debug recusion than an explicit queue
 stacker = "0.1"
-# Internal bindings to mimalloc
-zerogc-mimalloc-semisafe = { version = "0.3.0-alpha.1", path = "libs/mimalloc-semisafe" }
+# Bindings to mimalloc. We require mimalloc v2
+mimalloc-rich = "0.1.0-beta.2"
+mimalloc-rich-sys = { version = "0.1.0-beta.1", features = ["force-mimalloc-v2"] }
 log = "0.4.21"
 scopeguard = "1.2"
 
