@@ -1,7 +1,9 @@
 # Rust
 /target/
 **/*.rs.bk
-Cargo.lock
+
+# We want to include the lockfile to avoid broken dependencies
+# Cargo.lock
 
 # IntelliJ
 .idea

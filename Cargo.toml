@@ -7,75 +7,41 @@ repository.workspace = true
 license.workspace = true
 edition.workspace = true
 readme = "README.md"
+publish.workspace = true
 
 [dependencies]
-scopeguard = "1.1"
-inherent = "1"
-# Manually included tracing support for third party libraries
-# Providing support for these important libraries,
-# gives zerogc batteries included support.
-indexmap = { version = "1.6", optional = true }
-parking_lot = { version = "0.11", optional = true }
-arrayvec = { version = "0.7", optional = true }
-anyhow = { version = "1", optional = true }
-# Serde support (optional)
-serde = { version = "1", optional = true, features = ["derive"] }
-# Used for macros
-zerogc-derive = { path = "libs/derive", version = "0.2.0-alpha.6" }
-# Used for the "epsilon" no-op collector
-bumpalo = { version = "3", optional = true }
-# Used for our custom hashmap
-ahash = { version = "0.7.0", default-features = false, optional = true }
+bumpalo = {  version = "3.16", features = ["allocator-api2"] }
+allocator-api2 = "0.2.18"
+bitbybit = "1.3.2"
+arbitrary-int = "1.2.7"
+thiserror = "1"
+rustversion = "1"
+# Easier to debug recursion than an explicit queue
+stacker = "0.1"
+# Bindings to mimalloc. We require mimalloc v2
+mimalloc-rich = "0.1.0-beta.2"
+mimalloc-rich-sys = { version = "0.1.0-beta.1", features = ["force-mimalloc-v2"] }
 
-[dependencies.hashbrown]
-# Hashbrown is used for our custom hashmap implementation
-# We also implement Trace regardless
-version = "0.11"
-optional = true
-features = ["raw", "nightly"]
+[build-dependencies]
+rustversion = "1"
 
 [dev-dependencies]
-serde_json = "1"
-# Used to test custom hash function
-# support for IndexMap
-fnv = "1"
+slog = "2.7.0"
+slog-term = "2.9.1"
 
 [workspace]
 resolver = "2"
-members = ["libs/*"]
+members = [".", "libs/*"]
 
 [workspace.package]
-version = "0.2.0-alpha.7"
+version = "0.3.0-alpha.1"
 authors = ["Techcable <git+zerogc@techcable.net>"]
 repository = "https://github.com/DuckLogic/zerogc"
 license = "MIT"
-edition = "2018"
+edition = "2021"
+# v0.3 is in early alpha
+publish = false
 
 [features]
-default = ["std", "epsilon", "epsilon-arena-alloc"]
-# Depend on the standard library (optional)
-#
-# This implements tracing for most standard library types.
-std = ["alloc"]
-# Depend on `extern crate alloc` in addition to the Rust `core`
-# This is implied by using the standard library (feature="std")
-#
-# This implements `Trace` for `Box` and collections like `Vec`
-alloc = []
-# Emulate the `core::alloc::Allocator` api
-#
-# NOTE: This doesn't *necessarily* require the 'alloc'
-# feature (because the API itself is in 'core')
-allocator-api = []
-# Our custom hashmap implementation
-hashmap-impl = ["allocator-api", "hashbrown", "ahash"]
-# Support a 'GcError' type that implements 'std::error::Error'
-# by wrapping a 'GcHandle'
-errors = []
-# Serde support
-serde1 = ["serde", "zerogc-derive/__serde-internal", "arrayvec/serde", "indexmap/serde-1", "hashbrown/serde"]
-# Support the "epsilon" no-op collector
-epsilon = []
-# Configure the "epsilon" collector use arena allocation
-# (on by default)
-epsilon-arena-alloc = ["epsilon", "bumpalo"]
+debug-alloc = []
+
