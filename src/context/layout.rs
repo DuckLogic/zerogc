@@ -212,7 +212,7 @@ impl GcRawMarkBits {
 ///
 /// ## Default
 /// The `DEFAULT` value isn't valid here.
-/// However, it currently needs to exist fo
+/// However, it currently needs to exist for
 /// the macro to generate the `builder` field
 #[bitfield(u32, default = 0)]
 #[derive(Debug)]

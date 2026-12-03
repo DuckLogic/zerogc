@@ -95,7 +95,7 @@ enum CollectStage {
 
 /// The state of a [GarbageCollector]
 ///
-/// Seperated out to pass around as a separate reference.
+/// Separated out to pass around as a separate reference.
 /// This is important to avoid `&mut` from different sub-structures.
 pub(crate) struct CollectorState<Id: CollectorId> {
     collector_id: Id,

@@ -32,7 +32,7 @@ See the [binary-trees](libs/simple/examples/binary_trees.rs) example for a basic
 
 ## Status
 This is highly experimental.
-Versions v0.1 and v0.2 had soundess issues,
+Versions v0.1 and v0.2 had soundness issues,
 which have been fixed in v0.3.
 
 ## Notes

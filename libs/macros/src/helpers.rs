@@ -109,7 +109,7 @@ pub fn zerogc_next_crate() -> TokenStream {
 }
 
 // Sort the parameters so that lifetime parameters come before
-/// type parameters, and type parameters come before const paramaters
+/// type parameters, and type parameters come before const parameters
 pub fn sort_params(generics: &mut Generics) {
     #[derive(Eq, PartialEq, Ord, PartialOrd, Copy, Clone, Debug)]
     enum ParamOrder {
