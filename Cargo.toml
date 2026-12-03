@@ -7,6 +7,6 @@ version = "0.3.0-alpha.1"
 authors = ["Techcable <git+zerogc@techcable.net>"]
 edition = "2021"
 repository = "https://github.com/DuckLogic/zerogc"
-license = "MIT"
+license = "MIT OR Apache-2.0"
 # v0.3 is in early alpha
 publish = false

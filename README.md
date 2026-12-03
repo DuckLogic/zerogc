@@ -61,3 +61,10 @@ when the shadow-stack is being updated.
 
 Not only is this faster than runtime tracking of every single pointer or conservative collection, but it is more flexible.
 It paves the way for any combination of generational, incremental, and copying garbage collection.
+
+## License
+Licensed under either the [Apache 2.0 License](../LICENSE-APACHE.txt) or [MIT License](../LICENSE-MIT.txt) at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project by you,
+as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
+
