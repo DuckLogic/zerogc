@@ -3,10 +3,9 @@ resolver = "2"
 members = [".", "libs/*"]
 
 [workspace.package]
-version = "0.3.0-alpha.1"
+version = "0.3.0-alpha.2"
 authors = ["Techcable <git+zerogc@techcable.net>"]
 edition = "2021"
 repository = "https://github.com/DuckLogic/zerogc"
 license = "MIT OR Apache-2.0"
-# v0.3 is in early alpha
-publish = false
+publish = true
